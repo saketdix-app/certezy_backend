@@ -414,10 +414,19 @@ export const changeStage = async (req, id, { stage, reason, ticket_size, ticket_
 
 // ── Notes, calls, messages ────────────────────────────────────────────────
 
-export const logActivity = async (req, id, { type, body, outcome }) => {
+export const logActivity = async (req, id, { type, body, outcome, direction, duration_min, occurred_at }) => {
   const actor = req.user
   const lead = await loadVisibleLead(actor, id)
-  await addActivity(lead.id, actor.id, type, body?.trim() || null, outcome ? { outcome } : null)
+  // Log call details (the new lead page): only what was filled in
+  const meta = Object.fromEntries(
+    Object.entries({
+      outcome: outcome?.trim() || null,
+      direction: direction || null,
+      duration_min: duration_min ?? null,
+      occurred_at: occurred_at ? new Date(occurred_at).toISOString() : null,
+    }).filter(([, v]) => v !== null)
+  )
+  await addActivity(lead.id, actor.id, type, body?.trim() || null, Object.keys(meta).length ? meta : null)
   if (['call', 'message', 'whatsapp', 'email'].includes(type) && !lead.first_contact_at) {
     await pool.query('UPDATE leads SET first_contact_at = UTC_TIMESTAMP() WHERE id = ?', [lead.id])
   }
@@ -607,8 +616,8 @@ const SORTS = {
 /** By consultant numbers a lead list can be narrowed to (see listLeads `focus`). */
 const BOARD_FOCUS = ['overdue', 'quiet', 'talked', 'pay_due']
 
-export const listLeads = async (actor, q = {}) => {
-  assertCrmUser(actor)
+/** WHERE clause for a lead list (every filter except the stage tab). */
+const leadFilters = (actor, q = {}) => {
   const scope = scopeFor(actor)
   const where = [scope.sql, 'l.archived_at IS NULL']
   const values = [...scope.values]
@@ -681,6 +690,12 @@ export const listLeads = async (actor, q = {}) => {
     if (focus === 'pay_due') where.push(PAYMENT_ALERT_SQL)
   }
 
+  return { where, values, focus }
+}
+
+export const listLeads = async (actor, q = {}) => {
+  assertCrmUser(actor)
+  const { where, values, focus } = leadFilters(actor, q)
   // Backlog leads live only in the Backlog tab: "All" leaves them out (a search still finds them)
   const ALL_TAB_SQL = "l.stage <> 'backlog'"
   const allTab = !(q.stage && STAGES.includes(q.stage)) && !q.search && !focus
@@ -747,6 +762,70 @@ export const listLeads = async (actor, q = {}) => {
     })),
     counts,
     pagination: { total, page, limit, totalPages: Math.ceil(total / limit) },
+  }
+}
+
+// Pipeline board columns (Backlog has its own tab; it can hold thousands)
+const BOARD_STAGES = STAGES.filter((st) => st !== 'backlog')
+const BOARD_CARDS = 30
+
+/**
+ * Pipeline board: per stage, how many leads, their ticket total (Super Admins
+ * only, like the dashboard) and the most recently moved cards. `stage` +
+ * `offset` loads more cards for one column.
+ */
+export const pipelineBoard = async (actor, q = {}) => {
+  assertCrmUser(actor)
+  const { where, values } = leadFilters(actor, q)
+  const moneyVisible = actor.role === 'super_admin'
+  const one = q.stage && BOARD_STAGES.includes(q.stage) ? q.stage : null
+  const offset = one ? Math.max(0, Number(q.offset) || 0) : 0
+  const stages = one ? [one] : isCoordinator(actor) ? BOARD_STAGES.filter((st) => ['application', 'exam_scheduled', 'course_done'].includes(st)) : BOARD_STAGES
+
+  const [totals] = await pool.query(
+    `SELECT l.stage, l.ticket_currency AS currency, COUNT(*) AS n, SUM(l.ticket_size) AS amount
+     FROM leads l WHERE ${where.join(' AND ')} AND l.stage IN (?) GROUP BY l.stage, l.ticket_currency`,
+    [...values, stages]
+  )
+  const cards = await Promise.all(
+    stages.map((st) =>
+      pool
+        .query(
+          `SELECT l.id, l.name, l.stage, l.owner_id, u.name AS owner_name, c.title AS course_title,
+                  l.ticket_size, l.ticket_currency, l.next_follow_up_at, l.stage_changed_at, l.created_at,
+                  l.exam_scheduled_at, ${PAYMENT_ALERT_SQL} AS payment_alert,
+                  (l.owner_id = ${Number(actor.id) || 0} AND (l.owner_seen_at IS NULL OR l.owner_seen_at < l.assigned_at)) AS is_new,
+                  (SELECT MAX(a.created_at) FROM lead_activities a WHERE a.lead_id = l.id AND a.type IN (${DISCUSSION_IN})) AS last_activity_at
+           FROM leads l
+           LEFT JOIN users u ON u.id = l.owner_id
+           LEFT JOIN courses c ON c.id = l.course_id
+           WHERE ${where.join(' AND ')} AND l.stage = ?
+           ORDER BY l.stage_changed_at DESC, l.id DESC
+           LIMIT ? OFFSET ?`,
+          [...values, st, BOARD_CARDS, offset]
+        )
+        .then(([rows]) => rows)
+    )
+  )
+  return {
+    money_visible: moneyVisible,
+    columns: stages.map((st, i) => {
+      const mine = totals.filter((t) => t.stage === st)
+      return {
+        stage: st,
+        count: mine.reduce((a, t) => a + Number(t.n), 0),
+        totals: moneyVisible
+          ? mine.filter((t) => t.currency && t.amount != null).map((t) => ({ currency: t.currency, amount: Number(t.amount) }))
+          : null,
+        leads: cards[i].map((r) => ({
+          ...r,
+          ticket_size: r.ticket_size == null ? null : Number(r.ticket_size),
+          payment_alert: Boolean(r.payment_alert),
+          is_new: Boolean(r.is_new),
+        })),
+      }
+    }),
+    page_size: BOARD_CARDS,
   }
 }
 
