@@ -451,6 +451,10 @@ const schemas = {
     type: Joi.string().valid(...LEAD_ACTIVITY_TYPES).required(),
     body: Joi.string().trim().min(1).max(5000).required(),
     outcome: Joi.string().trim().max(100).allow('', null).optional(),
+    // Log call (new lead page)
+    direction: Joi.string().valid('outbound', 'inbound').optional(),
+    duration_min: Joi.number().integer().min(0).max(600).allow(null).optional(),
+    occurred_at: Joi.date().iso().max('now').allow(null).optional(),
   }),
   scheduleFollowUp: Joi.object({
     due_at: Joi.date().iso().required(),

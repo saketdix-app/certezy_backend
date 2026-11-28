@@ -25,6 +25,10 @@ router.get('/owners', authenticate, crmRolesOr('can_view_crm_reports', 'admin', 
 // Admin → By consultant: leads per consultant, progress and client discussion
 router.get('/consultants/progress', ...crm, controller.consultantProgress)
 router.get('/leads', ...crmAll, controller.list)
+// Pipeline board (new design): columns with counts, totals and cards
+router.get('/leads/pipeline', ...crmAll, controller.pipeline)
+// Sales dashboard (new design)
+router.get('/sales-dashboard', ...crm, controller.salesDashboardGet)
 // My leads I haven't opened since they were assigned (red dot on the tab / menu)
 router.get('/leads/new-count', ...crmAll, controller.newCount)
 // Team app: match the phone's call log to leads on the phone, then record those calls
