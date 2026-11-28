@@ -696,6 +696,10 @@ const leadFilters = (actor, q = {}) => {
 export const listLeads = async (actor, q = {}) => {
   assertCrmUser(actor)
   const { where, values, focus } = leadFilters(actor, q)
+  const add = (sql, ...v) => {
+    where.push(sql)
+    values.push(...v)
+  }
   // Backlog leads live only in the Backlog tab: "All" leaves them out (a search still finds them)
   const ALL_TAB_SQL = "l.stage <> 'backlog'"
   const allTab = !(q.stage && STAGES.includes(q.stage)) && !q.search && !focus
