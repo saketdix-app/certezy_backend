@@ -10,6 +10,7 @@ import { salesReport } from './sales.service.js'
 import * as reports from './reports.service.js'
 import * as teamReports from './teamReports.service.js'
 import * as automation from './automation.service.js'
+import { salesDashboard } from './salesDashboard.service.js'
 import * as calls from './calls.service.js'
 import * as recordings from './recordings.service.js'
 import * as whatsappService from '../integrations/whatsapp.service.js'
@@ -50,6 +51,8 @@ export const remove = handle(async (req, res) => {
   const data = await service.deleteLeads(req, req.body)
   return success(res, { message: data.deleted === 1 ? 'Lead deleted' : `${data.deleted} leads deleted`, data })
 })
+export const pipeline = handle(async (req, res) => success(res, { data: await service.pipelineBoard(req.user, req.query) }))
+export const salesDashboardGet = handle(async (req, res) => success(res, { data: await salesDashboard(req.user, req.query) }))
 export const list = handle(async (req, res) => success(res, { data: await service.listLeads(req.user, req.query) }))
 export const get = handle(async (req, res) => success(res, { data: await service.getLead(req.user, req.params.id) }))
 export const owners = handle(async (req, res) => success(res, { data: await service.assignableOwners(req.user) }))

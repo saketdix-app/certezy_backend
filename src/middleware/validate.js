@@ -451,6 +451,10 @@ const schemas = {
     type: Joi.string().valid(...LEAD_ACTIVITY_TYPES).required(),
     body: Joi.string().trim().min(1).max(5000).required(),
     outcome: Joi.string().trim().max(100).allow('', null).optional(),
+    // Log call (new lead page)
+    direction: Joi.string().valid('outbound', 'inbound').optional(),
+    duration_min: Joi.number().integer().min(0).max(600).allow(null).optional(),
+    occurred_at: Joi.date().iso().max('now').allow(null).optional(),
   }),
   scheduleFollowUp: Joi.object({
     due_at: Joi.date().iso().required(),
@@ -523,6 +527,11 @@ const schemas = {
     password: Joi.string().max(200).required(),
   }),
   integrationConnect: Joi.object({ password: Joi.string().max(200).required() }),
+  integrationSystemUser: Joi.object({
+    password: Joi.string().max(200).required(),
+    token: Joi.string().trim().min(20).max(2000).required(),
+    page_ids: Joi.array().items(Joi.string().trim().max(40)).max(50).optional(),
+  }),
   integrationOAuth: Joi.object({
     state: Joi.string().max(2000).required(),
     code: Joi.string().max(2000).optional(),
@@ -672,6 +681,13 @@ const schemas = {
     handover: Joi.object().unknown(true).optional(),
   }),
   createSubAdmin: createSubAdminSchema,
+  // Many students (by id and/or email) × many courses
+  assignCoursesBulk: Joi.object({
+    user_ids: Joi.array().items(Joi.number().integer().positive()).max(200).default([]),
+    emails: Joi.array().items(Joi.string().trim().lowercase().max(255)).max(200).default([]),
+    course_ids: Joi.array().items(Joi.number().integer().positive()).min(1).max(50).required(),
+    note: Joi.string().trim().max(255).allow('', null).optional(),
+  }).custom((v, h) => (v.user_ids.length + v.emails.length ? v : h.message('Choose at least one student'))),
   assignCourses: Joi.object({
     user_id: Joi.number().integer().positive().required(),
     course_ids: Joi.array().items(Joi.number().integer().positive()).min(1).max(50).required(),
