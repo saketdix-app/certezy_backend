@@ -644,7 +644,8 @@ const leadFilters = (actor, q = {}) => {
     if (q.owner_id === 'unassigned') where.push('l.owner_id IS NULL')
     else add('l.owner_id = ?', q.owner_id)
   }
-  if (q.follow_up === 'overdue') add('l.next_follow_up_at < UTC_TIMESTAMP()')
+  // Overdue = open lead with a follow-up in the past (same rule as the team board)
+  if (q.follow_up === 'overdue') where.push(`${OPEN_STAGES_SQL} AND l.next_follow_up_at < UTC_TIMESTAMP()`)
   // Coordinator filter: Admins and consultants (among their own leads)
   if (!isCoordinator(actor) && q.exam_coordinator_id) {
     if (q.exam_coordinator_id === 'none') where.push('l.exam_coordinator_id IS NULL')
