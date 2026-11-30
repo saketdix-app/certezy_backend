@@ -1,7 +1,8 @@
 // src/middleware/rateLimit.js
 
-import rateLimit from 'express-rate-limit'
+import rateLimit, { ipKeyGenerator } from 'express-rate-limit'
 import env from '../config/env.js'
+import tokenUtil from '../utils/token.js'
 
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -19,9 +20,29 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 })
 
+/** The signed-in user's id from a valid access token (cookie or Bearer), else null. */
+const signedInUserId = (req) => {
+  const header = req.headers?.authorization
+  const token = req.cookies?.accessToken || (header?.startsWith('Bearer ') ? header.slice(7) : null)
+  if (!token) return null
+  try {
+    return tokenUtil.verifyAccessToken(token)?.id ?? null
+  } catch {
+    return null
+  }
+}
+
+// General API limit. Signed-in people are counted one by one (a whole office
+// shares one IP address, and Team Chat is busy); visitors are counted per IP.
+const API_PER_USER = 600
+const API_PER_IP = 300
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000,
-  max: 100,
+  keyGenerator: (req) => {
+    const id = signedInUserId(req)
+    return id ? `u:${id}` : `ip:${ipKeyGenerator(req.ip ?? '')}`
+  },
+  max: (req) => (signedInUserId(req) ? API_PER_USER : API_PER_IP),
   message: { success: false, message: 'Too many requests. Please slow down.' },
   standardHeaders: true,
   legacyHeaders: false,
