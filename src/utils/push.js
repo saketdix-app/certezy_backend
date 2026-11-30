@@ -14,7 +14,7 @@ export const leadIdFromLink = (link) => {
   return m ? Number(m[1]) : null
 }
 
-export const sendPush = async (userIds, { type, title, body = null, link = null }) => {
+export const sendPush = async (userIds, { type, title, body = null, link = null, data = null }) => {
   const ids = [...new Set([].concat(userIds).filter(Boolean))]
   if (!ids.length) return 0
   try {
@@ -31,7 +31,7 @@ export const sendPush = async (userIds, { type, title, body = null, link = null 
       sound: 'default',
       priority: 'high',
       channelId: 'leads',
-      data: { type, link, lead_id: leadIdFromLink(link) },
+      data: { type, link, lead_id: leadIdFromLink(link), ...(data ?? {}) },
     }))
     let sent = 0
     for (let i = 0; i < messages.length; i += CHUNK) {

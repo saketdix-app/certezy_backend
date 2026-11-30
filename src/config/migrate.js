@@ -1043,6 +1043,57 @@ const STEPS = [
       return true
     },
   },
+  {
+    name: 'Team Chat: chat_rooms, chat_members, chat_messages (public / private groups and 1-to-1 chats)',
+    run: async () => {
+      if (await tableExists('chat_messages')) return false
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS chat_rooms (
+          id              INT AUTO_INCREMENT PRIMARY KEY,
+          type            VARCHAR(10) NOT NULL,
+          name            VARCHAR(80) NULL,
+          description     VARCHAR(300) NULL,
+          direct_key      VARCHAR(40) NULL,
+          created_by      INT NULL,
+          last_message_at DATETIME NULL,
+          created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          archived_at     DATETIME NULL,
+          UNIQUE KEY uq_chat_direct (direct_key),
+          INDEX idx_chat_room_type (type, archived_at)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `)
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS chat_members (
+          room_id      INT NOT NULL,
+          user_id      INT NOT NULL,
+          role         VARCHAR(10) NOT NULL DEFAULT 'member',
+          last_read_id BIGINT NOT NULL DEFAULT 0,
+          muted        TINYINT(1) NOT NULL DEFAULT 0,
+          joined_at    DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (room_id, user_id),
+          INDEX idx_chat_member_user (user_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `)
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS chat_messages (
+          id         BIGINT AUTO_INCREMENT PRIMARY KEY,
+          room_id    INT NOT NULL,
+          user_id    INT NULL,
+          kind       VARCHAR(10) NOT NULL DEFAULT 'text',
+          body       TEXT NULL,
+          file_key   VARCHAR(400) NULL,
+          file_name  VARCHAR(255) NULL,
+          file_mime  VARCHAR(100) NULL,
+          file_size  INT NULL,
+          created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+          edited_at  DATETIME NULL,
+          deleted_at DATETIME NULL,
+          INDEX idx_chat_msg_room (room_id, id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `)
+      return true
+    },
+  },
 ]
 
 /**
