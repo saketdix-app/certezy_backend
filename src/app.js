@@ -39,6 +39,7 @@ import batchRoutes from './modules/batches/batches.routes.js'
 import uploadRoutes from './modules/upload/upload.routes.js'
 import importRoutes from './modules/imports/imports.routes.js'
 import seoRoutes from './modules/seo/seo.routes.js'
+import chatRoutes from './modules/chat/chat.routes.js'
 
 const API_PREFIX = '/api/v1'
 
@@ -71,6 +72,7 @@ const ROUTES = [
   ['/upload', uploadRoutes],
   ['/imports', importRoutes],
   ['/geo', geoRoutes],
+  ['/chat', chatRoutes],
 ]
 
 const app = express()

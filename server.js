@@ -11,6 +11,7 @@ import './src/jobs/emailWorker.js'
 import './src/jobs/leadIngestWorker.js'
 import './src/jobs/crmScheduler.js'
 import app from './src/app.js'
+import { initChatSocket } from './src/modules/chat/chat.socket.js'
 
 const start = async () => {
   await testConnection()
@@ -23,6 +24,9 @@ const start = async () => {
   const server = app.listen(env.PORT, () => {
     console.log(`\n🚀 ${env.appName} API running on port ${env.PORT} [${env.NODE_ENV}]\n`)
   })
+
+  // Team Chat live updates (Socket.io on the same port)
+  await initChatSocket(server, redisClient).catch((err) => console.error('⚠️  Team Chat live updates not started:', err.message))
 
   const shutdown = (signal) => {
     console.log(`\n${signal} received — shutting down gracefully`)
