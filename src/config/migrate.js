@@ -1044,6 +1044,23 @@ const STEPS = [
     },
   },
   {
+    name: 'leads.transferred_at (when a lead last moved from one consultant to another; sorts transferred leads up)',
+    run: async () => {
+      if (!(await addColumnIfMissing('leads', 'transferred_at', 'DATETIME NULL'))) return false
+      await pool.query('ALTER TABLE leads ADD INDEX idx_leads_transferred (transferred_at)')
+      // Earlier transfers, from each lead's history
+      await pool.query(`
+        UPDATE leads l JOIN (
+          SELECT lead_id, MAX(created_at) AS at FROM lead_activities
+          WHERE type = 'assignment'
+            AND JSON_UNQUOTE(JSON_EXTRACT(meta, '$.how')) IN ('transfer', 'rebalance', 'handover')
+          GROUP BY lead_id
+        ) t ON t.lead_id = l.id
+        SET l.transferred_at = t.at`)
+      return true
+    },
+  },
+  {
     name: 'Team Chat: chat_rooms, chat_members, chat_messages (public / private groups and 1-to-1 chats)',
     run: async () => {
       if (await tableExists('chat_messages')) return false
