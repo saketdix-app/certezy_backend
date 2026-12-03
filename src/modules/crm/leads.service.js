@@ -594,9 +594,18 @@ export const getLead = async (actor, id) => {
 }
 
 // Order per tab: red alerts first on Exam Scheduled, soonest exam first; newest payments on Course Done
+// Default lead order (web and app):
+//   1. New leads from ads and the website (LinkedIn, Meta, website), newest first;
+//   2. then leads transferred from another consultant, latest transfer first;
+//   3. then everything else, newest first.
+const FRESH_AD_LEAD = "l.stage = 'new' AND l.source IN ('linkedin', 'meta', 'website') AND l.transferred_at IS NULL"
+export const PRIORITY_ORDER = `CASE WHEN ${FRESH_AD_LEAD} THEN 0 WHEN l.transferred_at IS NOT NULL THEN 1 ELSE 2 END,
+  CASE WHEN ${FRESH_AD_LEAD} THEN l.created_at WHEN l.transferred_at IS NOT NULL THEN l.transferred_at ELSE l.created_at END DESC,
+  l.id DESC`
+
 const ORDER_BY = {
-  // Newest lead on top (the "Added" time); follow-ups have their own Due today / Overdue views
-  default: 'l.created_at DESC, l.id DESC',
+  // New ad / website leads on top, then transferred leads, then the rest (see PRIORITY_ORDER)
+  default: PRIORITY_ORDER,
   application: '(l.application_submitted_at IS NULL), l.application_submitted_at DESC, l.stage_changed_at DESC, l.id DESC',
   exam_scheduled: `${PAYMENT_ALERT_SQL} DESC, (l.exam_scheduled_at IS NULL), l.exam_scheduled_at ASC, l.id DESC`,
   course_done: '(l.payment_done_at IS NULL), l.payment_done_at DESC, l.stage_changed_at DESC, l.id DESC',
@@ -729,7 +738,7 @@ export const listLeads = async (actor, q = {}) => {
   const [rows] = await pool.query(
     `SELECT l.id, l.name, l.phone, l.email, l.source, l.stage, l.course_id, l.owner_id, l.next_follow_up_at,
             l.created_at, l.stage_changed_at, l.user_id, c.title AS course_title, u.name AS owner_name,
-            l.whatsapp_number,
+            l.whatsapp_number, l.transferred_at,
             (l.owner_id = ${Number(actor.id) || 0} AND (l.owner_seen_at IS NULL OR l.owner_seen_at < l.assigned_at)) AS is_new,
             (e.id IS NOT NULL) AS enrolled,
             l.exam_coordinator_id, ec.name AS exam_coordinator_name, l.exam_status, l.exam_scheduled_at,

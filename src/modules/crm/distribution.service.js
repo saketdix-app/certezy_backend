@@ -386,11 +386,11 @@ const moveTo = async (req, owner, leads, why, mode) => {
   for (const l of leads) {
     if (l.owner_id === owner.id) continue
     const kind = how ?? (l.owner_id ? 'transfer' : 'manual')
-    await pool.query('UPDATE leads SET owner_id = ?, assigned_by = ?, assigned_at = UTC_TIMESTAMP() WHERE id = ?', [
-      owner.id,
-      req.user.id,
-      l.id,
-    ])
+    // A lead that had an owner was transferred: it sorts up in the new owner's list
+    await pool.query(
+      `UPDATE leads SET owner_id = ?, assigned_by = ?, assigned_at = UTC_TIMESTAMP()${l.owner_id ? ', transferred_at = UTC_TIMESTAMP()' : ''} WHERE id = ?`,
+      [owner.id, req.user.id, l.id]
+    )
     await pool.query("UPDATE lead_follow_ups SET owner_id = ? WHERE lead_id = ? AND status = 'pending'", [owner.id, l.id])
     await pool.query('INSERT INTO lead_activities (lead_id, actor_id, type, body, meta) VALUES (?, ?, ?, ?, ?)', [
       l.id,
@@ -479,7 +479,7 @@ export const handoverFrom = async (req, userId, { owner_mode = 'keep', owner_id,
       result.leads_moved = await moveTo(req, owner, rows, why, 'handover')
     } else {
       for (const l of rows) {
-        await pool.query('UPDATE leads SET owner_id = NULL, assigned_by = ?, assigned_at = NULL WHERE id = ?', [req.user.id, l.id])
+        await pool.query('UPDATE leads SET owner_id = NULL, assigned_by = ?, assigned_at = NULL, transferred_at = UTC_TIMESTAMP() WHERE id = ?', [req.user.id, l.id])
         await pool.query('INSERT INTO lead_activities (lead_id, actor_id, type, body, meta) VALUES (?, ?, ?, ?, ?)', [
           l.id,
           req.user.id,
