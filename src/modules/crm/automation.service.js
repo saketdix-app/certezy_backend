@@ -17,7 +17,7 @@ import { notify } from '../../utils/notify.js'
 import { fmtIstTime } from '../../utils/ist.js'
 
 export const AUTOMATIONS = ['auto_stage_on_payment', 'auto_course_done', 'abandoned_checkout_nudge', 'follow_up_reminders']
-const EARLY_STAGES = ['backlog', 'new', 'attempting_contact', 'in_conversation', 'no_response', 'on_hold']
+const EARLY_STAGES = ['backlog', 'new', 'attempting_contact', 'in_conversation', 'prospect', 'no_response', 'on_hold']
 const ABANDONED_AFTER_MIN = 60
 const REMIND_BEFORE_MIN = 15
 

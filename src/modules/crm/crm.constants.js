@@ -8,6 +8,8 @@ export const STAGES = [
   'new',
   'attempting_contact',
   'in_conversation',
+  // Interested and likely to buy: the next step before an application
+  'prospect',
   'application',
   'exam_scheduled',
   'course_done',
@@ -22,6 +24,7 @@ export const STAGE_LABELS = {
   new: 'New Leads',
   attempting_contact: 'Attempting Contact',
   in_conversation: 'In Conversation',
+  prospect: 'Prospect',
   application: 'Application',
   exam_scheduled: 'Exam Scheduled',
   course_done: 'Course Done',
@@ -52,7 +55,7 @@ export const EXAM_RESULTS = ['passed', 'failed']
 // Payment Due (default) → Payment Done, which moves the lead to Course Done
 export const PAYMENT_STATUSES = ['due', 'done']
 // Stages where marking Payment Done moves the lead to Course Done
-export const PAYMENT_TO_COURSE_DONE = ['application', 'exam_scheduled', 'on_hold', 'in_conversation', 'no_response']
+export const PAYMENT_TO_COURSE_DONE = ['application', 'exam_scheduled', 'on_hold', 'in_conversation', 'prospect', 'no_response']
 // Stages that need a recorded reason to enter
 export const REASON_REQUIRED = ['not_interested', 'junk', 'on_hold']
 
