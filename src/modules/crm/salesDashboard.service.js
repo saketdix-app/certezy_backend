@@ -77,7 +77,7 @@ export const salesDashboard = async (actor, q = {}) => {
         : null,
     }
   })
-  const OPEN = ['new', 'attempting_contact', 'in_conversation', 'application', 'exam_scheduled', 'no_response', 'on_hold']
+  const OPEN = ['new', 'attempting_contact', 'in_conversation', 'prospect', 'application', 'exam_scheduled', 'no_response', 'on_hold']
   const openRows = byStage.filter((s) => OPEN.includes(s.stage))
   const openTotals = { INR: 0, USD: 0 }
   for (const s of openRows) for (const t of s.totals ?? []) if (t.currency in openTotals) openTotals[t.currency] += t.amount
